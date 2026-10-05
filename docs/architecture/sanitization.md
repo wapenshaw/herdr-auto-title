@@ -59,11 +59,52 @@ worthless as a title. `Meaningful` and the tables in
   window `auth.ts (~/work/dashboard/src) - Nvim` contributes `auth.ts - Nvim`; a
   shell titling it `~` contributes nothing. **Relative paths survive**, so
   `Fix bug in src/auth.ts` stays intact.
+
+  A path can hold spaces — PowerShell 7 titles its window
+  `C:\Program Files\PowerShell\7\pwsh.exe` — and a title is split into words
+  before anything knows where a path ends. Three rules say how far the words
+  after a location belong to it, the first that applies deciding:
+
+  1. **A path that opens a bracket or a quote runs to the word that closes
+     it**: `auth.ts (C:\Users\Jane Doe) - Nvim` keeps `auth.ts - Nvim`, and a
+     command `"C:\Program Files\nodejs\node.exe" server.js` keeps `server.js`.
+     The delimiter says where the path ends, so this one holds on every
+     platform. A Windows path quoted at the start of a title then goes on by
+     the second rule, so `"C:\Program Files\Git\bin\bash.exe" --login` keeps
+     nothing, as the same path unquoted would. Punctuation standing alone
+     before the closer means nothing was opened: `sort </tmp/in.txt | uniq`
+     keeps `sort | uniq`.
+  2. **A title that opens with a Windows path is that path up to the first
+     punctuation standing alone**: `C:\Users\Jane Doe - Fix login` keeps
+     `Fix login`, and `C:\Users\Jane Doe` alone keeps nothing. The cost is a
+     command written straight after the path, `C:\work\app git status`, which
+     goes with it — a trade, since nothing in the text tells `Doe` from
+     `git status`. PowerShell and cmd both title a pane with the program's path,
+     and cmd puts ` - ` before a command it runs, so the cost falls on a title
+     neither sets, or on a prompt that opens with a folder or a program.
+  3. **Anywhere else the words belong to it up to the last one holding a
+     backslash**, never past punctuation standing alone or another location:
+     `C:\WINDOWS\system32\cmd.exe - python scripts/probe.py` keeps its command,
+     and `Copy C:\src to D:\dst` keeps `Copy to`.
+
+  The last two also end a path at a file, a last word with an extension:
+  `fix C:\work\auth.ts where it fails` keeps `fix where it fails`, and a
+  prompt `C:\Users\jane\Desktop\error.png what is wrong` keeps its question.
+  A program opening a title is the exception, since what follows is arguments.
+
+  Only the first rule reads a path not rooted the Windows way. What remains
+  is a spaced name at the end of a path inside a sentence:
+  `editing C:\Users\Jane Doe` keeps `editing Doe`, and the reverse, a relative
+  path straight after a folder: `git diff C:\work\app src\auth.ts` keeps
+  `git diff`. Looking the path up on disk would settle both, and is ruled out:
+  the title is untrusted, and on Windows a lookup of `\\host\share` connects
+  to that host and offers it the user's credentials.
 - **Program names.** A value that only names a program or a shell — `zsh`,
   `node`, `Claude Code`, `Agent` — says what is running, which is a *kind*, not
-  what the user is doing. An agent echoing its own name is caught separately, by
-  comparison against the agent Herdr recognized in the pane rather than against
-  the table, so it works for agents nobody listed.
+  what the user is doing. `pwsh.exe` is the same name as `pwsh`, since a Windows
+  title carries the extension. An agent echoing its own name is caught
+  separately, by comparison against the agent Herdr recognized in the pane
+  rather than against the table, so it works for agents nobody listed.
 - **Shell prompts.** `root@psi:`, `alex@macbook:~/work`. A prompt says who and
   where, which the context has already said, and never says what the user is
   doing.

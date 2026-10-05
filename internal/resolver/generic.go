@@ -23,13 +23,16 @@ var genericValues = map[string]struct{}{
 }
 
 // isGeneric reports whether a lower-cased value names something rather than
-// says what is being done with it.
+// says what is being done with it. A Windows title names a program with its
+// `.exe`, which the lists leave out.
 func isGeneric(lowered string) bool {
-	if _, generic := genericValues[lowered]; generic {
+	name := strings.TrimSuffix(lowered, ".exe")
+
+	if _, generic := genericValues[name]; generic {
 		return true
 	}
 
-	_, shell := shellNames[lowered]
+	_, shell := shellNames[name]
 
 	return shell
 }
@@ -83,15 +86,89 @@ func stripLocations(value string) string {
 	words := strings.Fields(value)
 
 	kept := make([]string, 0, len(words))
-	for _, word := range words {
-		if isLocation(strings.Trim(word, punctuation)) {
+	for i := 0; i < len(words); i++ {
+		if !isLocation(strings.Trim(words[i], punctuation)) {
+			kept = append(kept, words[i])
 			continue
 		}
 
-		kept = append(kept, word)
+		i += pathTail(words[i:], i == 0)
 	}
 
 	return tidy(kept)
+}
+
+// pathClosers pairs what can open a path inside a title with what closes it.
+var pathClosers = map[byte]string{
+	'(': ")", '[': "]", '{': "}", '<': ">", '"': `"`, '\'': "'",
+}
+
+// pathTail counts the words after a location, words[0], that still belong to
+// it, which a path with spaces leaves behind: `C:\Program Files\PowerShell`.
+// The rules and what each costs are in docs/architecture/sanitization.md.
+func pathTail(words []string, leading bool) int {
+	tail := closedAt(words)
+	if tail > 0 && !leading {
+		return tail
+	}
+
+	if !isWindowsPath(strings.Trim(words[0], punctuation)) {
+		return tail
+	}
+
+	for i := tail + 1; i < len(words); i++ {
+		word := words[i]
+		if isPunctuationOnly(word) || isLocation(strings.Trim(word, punctuation)) ||
+			endsAtFile(words[tail], leading) {
+			break
+		}
+
+		if leading || strings.Contains(word, `\`) {
+			tail = i
+		}
+	}
+
+	return tail
+}
+
+// isWindowsPath reports a location rooted the Windows way. Anywhere else a
+// backslash is no separator, so only a bracket or a quote says where it ends.
+func isWindowsPath(location string) bool {
+	return isDrivePath(location) || strings.HasPrefix(location, `\\`) ||
+		strings.HasPrefix(location, `~\`)
+}
+
+// endsAtFile reports a path whose last word names a file, `C:\work\auth.ts`,
+// after which a title goes on in words of its own. A program opening the
+// title is the exception: what follows it is its arguments.
+func endsAtFile(word string, leading bool) bool {
+	location := strings.ToLower(strings.Trim(word, punctuation))
+	name := location[strings.LastIndexAny(location, `\/`)+1:]
+	dot := strings.LastIndexByte(name, '.')
+
+	return dot > 0 && dot < len(name)-1 && (!leading || !strings.HasSuffix(name, ".exe"))
+}
+
+// closedAt finds the word that closes what the location words[0] opened and
+// left open, as `(C:\Users\Jane` does in `auth.ts (C:\Users\Jane Doe) - Nvim`,
+// or 0 when there is none before punctuation standing alone.
+func closedAt(words []string) int {
+	closer, opens := pathClosers[words[0][0]]
+	if !opens || strings.Contains(words[0][1:], closer) {
+		return 0
+	}
+
+	for i, word := range words[1:] {
+		if strings.Contains(word, closer) {
+			return i + 1
+		}
+
+		if isPunctuationOnly(word) {
+			return 0
+		}
+	}
+
+	return 0
 }
 
 // isFallbackTitle reports a title that only says which shell sits where. The
