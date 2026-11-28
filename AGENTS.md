@@ -21,31 +21,10 @@ docs/architecture/    how the plugin works and why
 
 Each package's doc comment says the rest.
 
-## Language rule (mandatory)
-
-**Everything written into this repository is in English.** Code comments, commit
-messages, log and error messages, documentation, test names, ticket text — all
-English, with no exceptions. This holds regardless of the language the request
-was made in; only the conversation with the user follows the user's language.
-
 ## Commit convention (mandatory)
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org):
-
-```
-<type>(<optional scope>): <subject>
-
-<optional body explaining why, wrapped at 72 columns>
-```
-
-Types in use: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`.
+Commit types in use: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`.
 Scope is a package or area (`resolver`, `state`, `herdr`, `app`).
-
-- Subject in the imperative mood, lowercase, no trailing period, ≤72 characters
-  ("add manual rename protection", not "Added manual rename protection.").
-- The body explains why, not what — the diff already says what.
-- One logical change per commit.
-- Never add a co-author trailer.
 
 ## Branches and pull requests (mandatory)
 
